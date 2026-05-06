@@ -1,0 +1,1349 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>码艺 - AI艺术二维码生成器</title>
+<style>
+/* ========== CSS Variables & Theme ========== */
+:root {
+  --bg: #f5f0eb;
+  --bg-card: #ffffff;
+  --bg-input: #f0ece8;
+  --text: #2c2416;
+  --text-secondary: #6b5e4a;
+  --border: #e0d8cc;
+  --accent: #d4943a;
+  --accent-hover: #b87a2e;
+  --accent-light: #fdf0dc;
+  --shadow-sm: 0 1px 3px rgba(0,0,0,.06);
+  --shadow: 0 4px 24px rgba(0,0,0,.07);
+  --shadow-lg: 0 12px 48px rgba(0,0,0,.1);
+  --radius-sm: 8px;
+  --radius: 14px;
+  --radius-lg: 20px;
+  --radius-xl: 28px;
+  --font: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', system-ui, -apple-system, sans-serif;
+  --font-display: 'Georgia', 'Noto Serif SC', 'STSong', serif;
+  --transition: .25s cubic-bezier(.4,0,.2,1);
+  --glass-bg: rgba(255,255,255,.8);
+  --glass-blur: blur(16px);
+  --scan-line: rgba(0,0,0,.03);
+}
+[data-theme="dark"] {
+  --bg: #1a1a1f;
+  --bg-card: #25252c;
+  --bg-input: #2a2a33;
+  --text: #e8e4dd;
+  --text-secondary: #9a9488;
+  --border: #3a3a44;
+  --accent: #e8a84c;
+  --accent-hover: #f0b85c;
+  --accent-light: #3a2a14;
+  --shadow-sm: 0 1px 3px rgba(0,0,0,.2);
+  --shadow: 0 4px 24px rgba(0,0,0,.35);
+  --shadow-lg: 0 12px 48px rgba(0,0,0,.45);
+  --glass-bg: rgba(37,37,44,.85);
+  --scan-line: rgba(255,255,255,.02);
+}
+
+/* ========== Reset & Base ========== */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{font-size:16px;-webkit-font-smoothing:antialiased}
+body{
+  font-family:var(--font);
+  background:var(--bg);
+  color:var(--text);
+  min-height:100vh;
+  transition:background var(--transition),color var(--transition);
+  overflow-x:hidden;
+}
+body::before{
+  content:'';
+  position:fixed;inset:0;
+  background:radial-gradient(ellipse at 20% 20%, var(--accent-light) 0%, transparent 60%),
+             radial-gradient(ellipse at 80% 70%, var(--accent-light) 0%, transparent 50%);
+  pointer-events:none;z-index:0;opacity:.6;
+  transition:all var(--transition);
+}
+
+/* ========== Layout ========== */
+.app{position:relative;z-index:1;max-width:1300px;margin:0 auto;padding:20px 24px 60px}
+.header{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:16px 0;margin-bottom:24px;
+}
+.logo{
+  display:flex;align-items:center;gap:12px;
+  font-family:var(--font-display);font-size:1.8rem;font-weight:700;
+  letter-spacing:-.02em;color:var(--text);
+}
+.logo-icon{
+  width:44px;height:44px;border-radius:12px;
+  background:linear-gradient(135deg,var(--accent),#c0392b);
+  display:flex;align-items:center;justify-content:center;
+  color:#fff;font-size:1.3rem;position:relative;
+  box-shadow:0 4px 12px rgba(212,148,58,.35);
+}
+.logo-icon::after{
+  content:'';position:absolute;inset:-2px;border-radius:14px;
+  border:2px solid var(--accent);opacity:.4;
+}
+.header-actions{display:flex;align-items:center;gap:10px}
+.theme-toggle{
+  width:40px;height:40px;border-radius:50%;border:2px solid var(--border);
+  background:var(--bg-card);cursor:pointer;font-size:1.2rem;
+  display:flex;align-items:center;justify-content:center;
+  transition:all var(--transition);color:var(--text);
+}
+.theme-toggle:hover{transform:rotate(15deg);border-color:var(--accent)}
+
+.main-grid{
+  display:grid;grid-template-columns:320px 1fr 300px;
+  gap:20px;align-items:start;
+}
+
+/* ========== Cards ========== */
+.card{
+  background:var(--glass-bg);backdrop-filter:var(--glass-blur);
+  border:1px solid var(--border);border-radius:var(--radius-lg);
+  padding:20px;box-shadow:var(--shadow);
+  transition:all var(--transition);
+}
+.card-header{
+  display:flex;align-items:center;gap:8px;
+  font-weight:600;font-size:.9rem;margin-bottom:16px;
+  color:var(--text-secondary);text-transform:uppercase;letter-spacing:.06em;
+}
+.card-header .icon{font-size:1.1rem}
+
+/* ========== Input Panel (Left) ========== */
+.input-group{margin-bottom:16px}
+.input-group label{
+  display:block;font-size:.82rem;font-weight:500;
+  color:var(--text-secondary);margin-bottom:6px;
+}
+.input-group textarea,.input-group input,.input-group select{
+  width:100%;padding:10px 14px;border:1.5px solid var(--border);
+  border-radius:var(--radius-sm);background:var(--bg-input);
+  color:var(--text);font-size:.9rem;font-family:var(--font);
+  transition:all var(--transition);resize:vertical;
+}
+.input-group textarea:focus,.input-group input:focus,.input-group select:focus{
+  outline:none;border-color:var(--accent);
+  box-shadow:0 0 0 3px rgba(212,148,58,.12);
+}
+.input-group textarea{min-height:80px;line-height:1.5}
+.input-group select{cursor:pointer;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='%236b5e4a'%3E%3Cpath d='M6 8L1 3h10z'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;padding-right:36px}
+.color-row{display:flex;gap:8px;align-items:center}
+.color-row input[type="color"]{
+  width:38px;height:38px;border:2px solid var(--border);border-radius:8px;
+  cursor:pointer;padding:2px;background:var(--bg-input);
+}
+.btn{
+  display:inline-flex;align-items:center;gap:6px;
+  padding:10px 20px;border-radius:var(--radius-sm);
+  font-size:.88rem;font-weight:600;cursor:pointer;
+  border:none;transition:all var(--transition);
+  font-family:var(--font);
+}
+.btn-primary{
+  background:linear-gradient(135deg,var(--accent),#c0813a);
+  color:#fff;width:100%;justify-content:center;
+  box-shadow:0 3px 12px rgba(212,148,58,.3);
+}
+.btn-primary:hover{transform:translateY(-1px);box-shadow:0 6px 20px rgba(212,148,58,.4)}
+.btn-outline{
+  background:transparent;border:2px solid var(--border);
+  color:var(--text);justify-content:center;
+}
+.btn-outline:hover{border-color:var(--accent);color:var(--accent)}
+.btn-sm{padding:6px 14px;font-size:.8rem;border-radius:6px}
+.btn-icon{width:36px;height:36px;padding:0;justify-content:center;border-radius:50%}
+
+/* ========== Preview Panel (Center) ========== */
+.preview-card{text-align:center}
+.preview-canvas-wrap{
+  position:relative;display:inline-block;
+  background:var(--bg-input);border-radius:var(--radius);
+  padding:24px;box-shadow:inset 0 2px 8px rgba(0,0,0,.06);
+}
+#qrCanvas{
+  display:block;max-width:100%;height:auto;
+  border-radius:4px;transition:all .4s ease;
+}
+.preview-watermark{
+  position:absolute;bottom:28px;right:28px;
+  font-size:.65rem;color:var(--text-secondary);
+  opacity:.4;pointer-events:none;
+}
+.scan-status{
+  display:inline-flex;align-items:center;gap:6px;
+  margin-top:12px;padding:6px 16px;border-radius:20px;
+  font-size:.8rem;font-weight:500;
+}
+.scan-status.ok{background:#e8f5e9;color:#2e7d32}
+.scan-status.warn{background:#fff3e0;color:#e65100}
+.scan-status.error{background:#ffebee;color:#c62828}
+[data-theme="dark"] .scan-status.ok{background:#1b3a1e;color:#66bb6a}
+[data-theme="dark"] .scan-status.warn{background:#3a2a14;color:#ffa726}
+[data-theme="dark"] .scan-status.error{background:#3a1b1b;color:#ef5350}
+
+/* ========== Style Gallery (Center Bottom) ========== */
+.style-gallery{
+  display:grid;grid-template-columns:repeat(4,1fr);
+  gap:10px;margin-top:16px;
+}
+.style-card{
+  background:var(--bg-card);border:2px solid var(--border);
+  border-radius:var(--radius);padding:10px;cursor:pointer;
+  transition:all var(--transition);text-align:center;
+  position:relative;overflow:hidden;
+}
+.style-card:hover{transform:translateY(-2px);box-shadow:var(--shadow);border-color:var(--accent)}
+.style-card.active{
+  border-color:var(--accent);background:var(--accent-light);
+  box-shadow:0 0 0 3px rgba(212,148,58,.2);
+}
+.style-card .style-name{
+  font-size:.78rem;font-weight:600;margin-top:6px;
+  color:var(--text);
+}
+.style-card .style-icon{font-size:1.5rem;line-height:1}
+.style-preview{
+  width:100%;aspect-ratio:1;border-radius:6px;
+  background:var(--bg-input);margin-bottom:4px;overflow:hidden;
+  display:flex;align-items:center;justify-content:center;
+  font-size:.7rem;color:var(--text-secondary);
+}
+
+/* ========== Settings Panel (Right) ========== */
+.setting-row{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:10px 0;border-bottom:1px solid var(--border);
+}
+.setting-row:last-child{border-bottom:none}
+.setting-label{font-size:.85rem;font-weight:500;color:var(--text)}
+.setting-desc{font-size:.75rem;color:var(--text-secondary);margin-top:2px}
+.toggle-switch{
+  position:relative;width:48px;height:26px;flex-shrink:0;
+}
+.toggle-switch input{opacity:0;width:0;height:0}
+.toggle-slider{
+  position:absolute;cursor:pointer;inset:0;
+  background:var(--border);border-radius:26px;
+  transition:all var(--transition);
+}
+.toggle-slider::before{
+  content:'';position:absolute;height:20px;width:20px;
+  left:3px;bottom:3px;background:#fff;border-radius:50%;
+  transition:all var(--transition);
+}
+.toggle-switch input:checked+.toggle-slider{background:var(--accent)}
+.toggle-switch input:checked+.toggle-slider::before{transform:translateX(22px)}
+.setting-select{
+  padding:6px 12px;border:1.5px solid var(--border);
+  border-radius:6px;background:var(--bg-input);
+  color:var(--text);font-size:.82rem;cursor:pointer;font-family:var(--font);
+}
+.setting-select:focus{outline:none;border-color:var(--accent)}
+
+/* ========== Export Bar ========== */
+.export-bar{
+  display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;
+  justify-content:center;
+}
+.export-bar .btn{flex:1;min-width:80px;font-size:.8rem}
+
+/* ========== History Panel ========== */
+.history-list{
+  display:flex;flex-wrap:wrap;gap:8px;
+}
+.history-item{
+  width:54px;height:54px;border-radius:8px;cursor:pointer;
+  border:2px solid var(--border);overflow:hidden;
+  transition:all var(--transition);position:relative;
+  background:var(--bg-input);
+}
+.history-item:hover{border-color:var(--accent);transform:scale(1.08)}
+.history-item img{width:100%;height:100%;object-fit:contain}
+.history-empty{
+  width:100%;text-align:center;color:var(--text-secondary);
+  font-size:.8rem;padding:20px 0;
+}
+
+/* ========== Pro Modal ========== */
+.modal-overlay{
+  position:fixed;inset:0;background:rgba(0,0,0,.5);
+  z-index:100;display:flex;align-items:center;justify-content:center;
+  opacity:0;pointer-events:none;transition:opacity .3s;
+}
+.modal-overlay.active{opacity:1;pointer-events:auto}
+.modal{
+  background:var(--bg-card);border-radius:var(--radius-xl);
+  padding:32px;max-width:440px;width:90%;text-align:center;
+  box-shadow:var(--shadow-lg);transform:translateY(20px);
+  transition:transform .3s;
+}
+.modal-overlay.active .modal{transform:translateY(0)}
+.modal h3{font-family:var(--font-display);font-size:1.5rem;margin-bottom:12px}
+.modal p{color:var(--text-secondary);margin-bottom:20px;line-height:1.6}
+.modal .pro-features{
+  text-align:left;margin-bottom:20px;
+}
+.modal .pro-features li{
+  padding:6px 0;font-size:.88rem;list-style:none;
+  display:flex;align-items:center;gap:8px;
+}
+.modal .pro-btn{
+  background:linear-gradient(135deg,var(--accent),#c0392b);
+  color:#fff;padding:14px 32px;border:none;border-radius:var(--radius-sm);
+  font-size:1rem;font-weight:700;cursor:pointer;width:100%;
+  transition:all var(--transition);font-family:var(--font);
+}
+.modal .pro-btn:hover{transform:translateY(-2px);box-shadow:0 8px 24px rgba(212,148,58,.4)}
+.modal .close-btn{
+  position:absolute;top:12px;right:16px;background:none;border:none;
+  font-size:1.4rem;cursor:pointer;color:var(--text-secondary);
+}
+
+/* ========== Toast ========== */
+.toast{
+  position:fixed;bottom:30px;left:50%;transform:translateX(-50%) translateY(100px);
+  background:var(--text);color:var(--bg);
+  padding:12px 28px;border-radius:30px;font-size:.88rem;font-weight:500;
+  z-index:200;box-shadow:var(--shadow-lg);
+  transition:transform .35s cubic-bezier(.16,1,.3,1);
+}
+.toast.show{transform:translateX(-50%) translateY(0)}
+
+/* ========== Responsive ========== */
+@media(max-width:1100px){
+  .main-grid{grid-template-columns:1fr 1fr}
+  .right-panel{grid-column:1/-1}
+  .style-gallery{grid-template-columns:repeat(4,1fr)}
+}
+@media(max-width:768px){
+  .app{padding:12px 14px 40px}
+  .main-grid{grid-template-columns:1fr;gap:14px}
+  .header{margin-bottom:16px}
+  .logo{font-size:1.3rem}
+  .logo-icon{width:36px;height:36px;font-size:1rem}
+  .style-gallery{grid-template-columns:repeat(3,1fr);gap:8px}
+  .export-bar .btn{font-size:.75rem;padding:8px 12px}
+}
+
+/* ========== Animations ========== */
+@keyframes fadeInUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.6}}
+.animate-in{animation:fadeInUp .4s ease both}
+.generating{animation:pulse 1.5s infinite}
+
+/* ========== Badge ========== */
+.pro-badge{
+  background:linear-gradient(135deg,var(--accent),#c0392b);
+  color:#fff;font-size:.65rem;font-weight:700;padding:2px 8px;
+  border-radius:10px;text-transform:uppercase;letter-spacing:.04em;
+  position:absolute;top:8px;right:8px;
+}
+</style>
+</head>
+<body data-theme="light">
+
+<div class="app">
+  <!-- Header -->
+  <header class="header">
+    <div class="logo">
+      <div class="logo-icon">码</div>
+      <span>码艺 AI</span>
+    </div>
+    <div class="header-actions">
+      <button class="theme-toggle" onclick="toggleTheme()" title="切换主题" aria-label="切换暗色/亮色主题">
+        <span class="icon" id="themeIcon">🌙</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Grid -->
+  <div class="main-grid">
+    <!-- Left Panel: Input -->
+    <div class="card left-panel animate-in" style="animation-delay:0s">
+      <div class="card-header"><span class="icon">✏️</span> 内容输入</div>
+      <div class="input-group">
+        <label>二维码内容</label>
+        <textarea id="qrContent" placeholder="输入URL、文本、名片信息...&#10;例如：https://example.com" oninput="onInputChange()">https://github.com/rickzeke</textarea>
+      </div>
+      <button class="btn btn-primary" onclick="generate()" id="generateBtn">
+        <span>✨</span> 生成艺术二维码
+      </button>
+
+      <div class="card-header" style="margin-top:20px"><span class="icon">🎨</span> 颜色</div>
+      <div class="input-group">
+        <label>前景色</label>
+        <div class="color-row">
+          <input type="color" id="fgColor" value="#2c2416" onchange="generate()">
+          <input type="text" id="fgColorHex" value="#2c2416" onchange="updateColorFromHex('fg')" style="flex:1;font-size:.82rem;padding:8px 10px">
+        </div>
+      </div>
+      <div class="input-group">
+        <label>背景色</label>
+        <div class="color-row">
+          <input type="color" id="bgColor" value="#ffffff" onchange="generate()">
+          <input type="text" id="bgColorHex" value="#ffffff" onchange="updateColorFromHex('bg')" style="flex:1;font-size:.82rem;padding:8px 10px">
+        </div>
+      </div>
+    </div>
+
+    <!-- Center Panel: Preview + Styles -->
+    <div class="animate-in" style="animation-delay:0.1s">
+      <div class="card preview-card">
+        <div class="card-header"><span class="icon">🖼️</span> 实时预览</div>
+        <div class="preview-canvas-wrap" id="previewWrap">
+          <canvas id="qrCanvas" width="400" height="400"></canvas>
+          <span class="preview-watermark" id="watermark">码艺 AI</span>
+        </div>
+        <div id="scanStatus" class="scan-status ok">✅ 可扫描 · 纠错级别: M</div>
+        
+        <div class="export-bar" style="margin-top:16px">
+          <button class="btn btn-outline btn-sm" onclick="downloadPNG()">📥 PNG</button>
+          <button class="btn btn-outline btn-sm" onclick="downloadSVG()">📐 SVG</button>
+          <button class="btn btn-outline btn-sm" onclick="copyToClipboard()">📋 复制</button>
+          <button class="btn btn-outline btn-sm" onclick="shareQR()">🔗 分享</button>
+        </div>
+      </div>
+
+      <!-- Style Gallery -->
+      <div class="card" style="margin-top:16px">
+        <div class="card-header"><span class="icon">🎭</span> 艺术风格</div>
+        <div class="style-gallery" id="styleGallery"></div>
+      </div>
+    </div>
+
+    <!-- Right Panel: Settings + History -->
+    <div class="right-panel animate-in" style="animation-delay:0.2s">
+      <div class="card">
+        <div class="card-header"><span class="icon">⚙️</span> 二维码设置</div>
+
+        <div class="setting-row">
+          <div>
+            <div class="setting-label">纠错级别</div>
+            <div class="setting-desc">越高越容错，但码点更密</div>
+          </div>
+          <select class="setting-select" id="ecLevel" onchange="generate()">
+            <option value="L">L (7%)</option>
+            <option value="M" selected>M (15%)</option>
+            <option value="Q">Q (25%)</option>
+            <option value="H">H (30%)</option>
+          </select>
+        </div>
+
+        <div class="setting-row">
+          <div>
+            <div class="setting-label">LOGO叠加</div>
+            <div class="setting-desc">在二维码中央嵌入品牌标志</div>
+          </div>
+          <label class="toggle-switch">
+            <input type="checkbox" id="showLogo" onchange="toggleLogo()">
+            <span class="toggle-slider"></span>
+          </label>
+        </div>
+
+        <div class="setting-row" id="logoUploadRow" style="display:none">
+          <div>
+            <div class="setting-label">上传LOGO</div>
+          </div>
+          <input type="file" id="logoFile" accept="image/*" onchange="handleLogoUpload(event)" style="font-size:.75rem;max-width:160px;">
+        </div>
+
+        <div class="setting-row">
+          <div>
+            <div class="setting-label">水印</div>
+            <div class="setting-desc">导出图片时附带品牌水印</div>
+          </div>
+          <label class="toggle-switch">
+            <input type="checkbox" id="showWatermark" checked onchange="generate()">
+            <span class="toggle-slider"></span>
+          </label>
+        </div>
+      </div>
+
+      <!-- History -->
+      <div class="card" style="margin-top:16px">
+        <div class="card-header">
+          <span class="icon">📜</span> 历史记录
+          <button class="btn btn-outline btn-sm" style="margin-left:auto;font-size:.7rem;padding:4px 10px" onclick="clearHistory()">清空</button>
+        </div>
+        <div class="history-list" id="historyList">
+          <div class="history-empty">暂无历史记录</div>
+        </div>
+      </div>
+
+      <!-- Pro Upsell -->
+      <div class="card" style="margin-top:16px;text-align:center;background:linear-gradient(135deg,var(--accent-light),var(--bg-card))">
+        <div style="font-family:var(--font-display);font-size:1.1rem;font-weight:700;margin-bottom:4px">💎 码艺 Pro</div>
+        <div style="font-size:.8rem;color:var(--text-secondary);margin-bottom:12px">解锁全部风格 · 无水印 · SVG矢量 · 高清导出</div>
+        <button class="btn btn-primary btn-sm" onclick="showProModal()" style="width:auto">¥9/月 升级</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Pro Modal -->
+<div class="modal-overlay" id="proModal">
+  <div class="modal" style="position:relative">
+    <button class="close-btn" onclick="hideProModal()">✕</button>
+    <h3>💎 升级到码艺 Pro</h3>
+    <p>解锁全部创意力量，让每个二维码都成为艺术品</p>
+    <ul class="pro-features">
+      <li>✨ 全部8+艺术风格</li>
+      <li>🔓 无水印高清导出</li>
+      <li>📐 SVG矢量格式</li>
+      <li>🎯 品牌LOGO定制</li>
+      <li>🎨 高级调色板</li>
+      <li>📊 API批量生成</li>
+    </ul>
+    <button class="pro-btn" onclick="hideProModal()">¥9/月 · 即刻订阅</button>
+    <div style="font-size:.75rem;color:var(--text-secondary);margin-top:12px">或 ¥59/年 节省45%</div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<!-- QR Code Generator CDN -->
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+
+<script>
+/* ========== Polyfills ========== */
+if (!CanvasRenderingContext2D.prototype.roundRect) {
+  CanvasRenderingContext2D.prototype.roundRect = function(x, y, w, h, r) {
+    if (typeof r === 'number') r = { tl: r, tr: r, br: r, bl: r };
+    this.beginPath();
+    this.moveTo(x + r.tl, y);
+    this.lineTo(x + w - r.tr, y);
+    this.quadraticCurveTo(x + w, y, x + w, y + r.tr);
+    this.lineTo(x + w, y + h - r.br);
+    this.quadraticCurveTo(x + w, y + h, x + w - r.br, y + h);
+    this.lineTo(x + r.bl, y + h);
+    this.quadraticCurveTo(x, y + h, x, y + h - r.bl);
+    this.lineTo(x, y + r.tl);
+    this.quadraticCurveTo(x, y, x + r.tl, y);
+    this.closePath();
+  };
+}
+
+/* ========== State ========== */
+const state = {
+  currentStyle: 'minimal',
+  logoImg: null,
+  isPro: false // Free tier by default
+};
+
+const styles = [
+  { id: 'minimal', name: '极简圆点', icon: '⚪', pro: false },
+  { id: 'gradient', name: '流光渐变', icon: '🌈', pro: false },
+  { id: 'pixel', name: '像素方块', icon: '🔲', pro: false },
+  { id: 'watercolor', name: '水彩晕染', icon: '🎨', pro: true },
+  { id: 'cyberpunk', name: '赛博霓虹', icon: '💜', pro: true },
+  { id: 'chinese', name: '国风印章', icon: '🏮', pro: true },
+  { id: 'dotmatrix', name: '点阵粒子', icon: '🔘', pro: true },
+  { id: 'ripple', name: '波纹扩散', icon: '🌊', pro: true },
+];
+
+/* ========== QR Generation ========== */
+function getQRMatrix(text, ecLevel) {
+  try {
+    const typeNumber = 0; // auto-detect
+    const qr = qrcode(typeNumber, ecLevel || 'M');
+    qr.addData(text || 'https://example.com');
+    qr.make();
+    const size = qr.getModuleCount();
+    const matrix = [];
+    for (let r = 0; r < size; r++) {
+      matrix[r] = [];
+      for (let c = 0; c < size; c++) {
+        matrix[r][c] = qr.isDark(r, c);
+      }
+    }
+    return matrix;
+  } catch(e) {
+    console.error('QR generation error:', e);
+    return null;
+  }
+}
+
+function isFinderPattern(size, row, col) {
+  // Top-left finder: 0,0 to 7,7
+  if (row < 8 && col < 8) return true;
+  // Top-right finder: 0,size-8 to 7,size-1
+  if (row < 8 && col >= size - 8) return true;
+  // Bottom-left finder: size-8,0 to size-1,7
+  if (row >= size - 8 && col < 8) return true;
+  return false;
+}
+
+function isAlignmentPattern(size, row, col, locations) {
+  if (!locations) return false;
+  for (const [ar, ac] of locations) {
+    if (Math.abs(row - ar) <= 2 && Math.abs(col - ac) <= 2) return true;
+  }
+  return false;
+}
+
+function isTimingPattern(size, row, col) {
+  // Horizontal timing: row 6, col 8 to size-9
+  if (row === 6 && col >= 8 && col < size - 8) return true;
+  // Vertical timing: col 6, row 8 to size-9
+  if (col === 6 && row >= 8 && row < size - 8) return true;
+  return false;
+}
+
+function isReserved(size, row, col) {
+  return isFinderPattern(size, row, col) ||
+         isTimingPattern(size, row, col);
+}
+
+/* ========== Art Style Renderers ========== */
+function renderMinimal(ctx, matrix, size, canvasW, canvasH, fg, bg) {
+  const moduleSize = Math.floor(Math.min(canvasW, canvasH) / size);
+  const padding = Math.floor((canvasW - size * moduleSize) / 2);
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, canvasW, canvasH);
+  const r = moduleSize * 0.42;
+
+  for (let row = 0; row < size; row++) {
+    for (let col = 0; col < size; col++) {
+      const x = padding + col * moduleSize + moduleSize / 2;
+      const y = padding + row * moduleSize + moduleSize / 2;
+      if (matrix[row][col]) {
+        if (isFinderPattern(size, row, col)) {
+          ctx.fillStyle = fg;
+          ctx.fillRect(x - moduleSize/2 + 1, y - moduleSize/2 + 1, moduleSize - 2, moduleSize - 2);
+        } else {
+          ctx.fillStyle = fg;
+          ctx.beginPath();
+          ctx.arc(x, y, r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+  }
+}
+
+function renderGradient(ctx, matrix, size, canvasW, canvasH, fg, bg) {
+  const moduleSize = Math.floor(Math.min(canvasW, canvasH) / size);
+  const padding = Math.floor((canvasW - size * moduleSize) / 2);
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, canvasW, canvasH);
+
+  // Parse fg color to create gradient
+  const fgRgb = hexToRgb(fg);
+  const grad = ctx.createLinearGradient(0, 0, canvasW, canvasH);
+  grad.addColorStop(0, fg);
+  grad.addColorStop(0.5, `rgb(${Math.min(255,fgRgb.r+40)},${fgRgb.g},${Math.min(255,fgRgb.b+30)})`);
+  grad.addColorStop(1, `rgb(${fgRgb.r},${Math.min(255,fgRgb.g+30)},${Math.min(255,fgRgb.b+50)})`);
+
+  for (let row = 0; row < size; row++) {
+    for (let col = 0; col < size; col++) {
+      if (matrix[row][col]) {
+        const x = padding + col * moduleSize;
+        const y = padding + row * moduleSize;
+        ctx.fillStyle = grad;
+        ctx.fillRect(x, y, moduleSize, moduleSize);
+      }
+    }
+  }
+}
+
+function renderPixel(ctx, matrix, size, canvasW, canvasH, fg, bg) {
+  const blockSize = 2;
+  const moduleSize = Math.floor(Math.min(canvasW, canvasH) / size) * blockSize;
+  const effectiveSize = Math.ceil(size / blockSize);
+  const paddedModuleSize = Math.floor(Math.min(canvasW, canvasH) / effectiveSize);
+  const padding = Math.floor((canvasW - effectiveSize * paddedModuleSize) / 2);
+
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, canvasW, canvasH);
+
+  for (let br = 0; br < effectiveSize; br++) {
+    for (let bc = 0; bc < effectiveSize; bc++) {
+      let darkCount = 0, total = 0;
+      for (let r = br * blockSize; r < Math.min((br+1)*blockSize, size); r++) {
+        for (let c = bc * blockSize; c < Math.min((bc+1)*blockSize, size); c++) {
+          if (matrix[r][c]) darkCount++;
+          total++;
+        }
+      }
+      if (darkCount > total * 0.3) {
+        const x = padding + bc * paddedModuleSize + 2;
+        const y = padding + br * paddedModuleSize + 2;
+        const w = paddedModuleSize - 4;
+        ctx.fillStyle = fg;
+        ctx.beginPath();
+        ctx.roundRect(x, y, w, w, 3);
+        ctx.fill();
+      }
+    }
+  }
+}
+
+function renderWatercolor(ctx, matrix, size, canvasW, canvasH, fg, bg) {
+  const moduleSize = Math.floor(Math.min(canvasW, canvasH) / size);
+  const padding = Math.floor((canvasW - size * moduleSize) / 2);
+  const fgRgb = hexToRgb(fg);
+
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, canvasW, canvasH);
+
+  // Create an off-screen canvas for watercolor effect
+  const offCanvas = document.createElement('canvas');
+  offCanvas.width = canvasW;
+  offCanvas.height = canvasH;
+  const offCtx = offCanvas.getContext('2d');
+  offCtx.fillStyle = bg;
+  offCtx.fillRect(0, 0, canvasW, canvasH);
+
+  for (let row = 0; row < size; row++) {
+    for (let col = 0; col < size; col++) {
+      if (matrix[row][col]) {
+        const cx = padding + col * moduleSize + moduleSize/2;
+        const cy = padding + row * moduleSize + moduleSize/2;
+        // Random variation in color
+        const variation = Math.random() * 30 - 15;
+        offCtx.fillStyle = `rgba(${fgRgb.r + variation},${fgRgb.g + variation},${fgRgb.b + variation},0.7)`;
+        offCtx.beginPath();
+        // Slightly irregular circles
+        const rx = moduleSize * (0.4 + Math.random() * 0.15);
+        const ry = moduleSize * (0.4 + Math.random() * 0.15);
+        offCtx.ellipse(cx + (Math.random()-0.5)*2, cy + (Math.random()-0.5)*2, rx, ry, 0, 0, Math.PI*2);
+        offCtx.fill();
+      }
+    }
+  }
+  // Apply blur for watercolor bleeding effect
+  ctx.filter = 'blur(1.2px)';
+  ctx.drawImage(offCanvas, 0, 0);
+  ctx.filter = 'none';
+  // Draw again with slight offset for depth
+  ctx.globalAlpha = 0.5;
+  ctx.drawImage(offCanvas, 0.5, 0.5);
+  ctx.globalAlpha = 1;
+}
+
+function renderCyberpunk(ctx, matrix, size, canvasW, canvasH, fg, bg) {
+  const moduleSize = Math.floor(Math.min(canvasW, canvasH) / size);
+  const padding = Math.floor((canvasW - size * moduleSize) / 2);
+
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, canvasW, canvasH);
+
+  // Darker background for cyberpunk
+  ctx.fillStyle = 'rgba(0,0,0,0.3)';
+  ctx.fillRect(0, 0, canvasW, canvasH);
+
+  for (let row = 0; row < size; row++) {
+    for (let col = 0; col < size; col++) {
+      if (matrix[row][col]) {
+        const x = padding + col * moduleSize;
+        const y = padding + row * moduleSize;
+        const neonFg = isFinderPattern(size, row, col) ? '#ff00ff' :
+                        (isTimingPattern(size, row, col) ? '#00ffff' : fg);
+
+        // Glow effect
+        ctx.shadowColor = neonFg;
+        ctx.shadowBlur = moduleSize * 0.7;
+        ctx.fillStyle = neonFg;
+        ctx.fillRect(x + 1, y + 1, moduleSize - 2, moduleSize - 2);
+        ctx.shadowBlur = 0;
+
+        // Inner bright core
+        const inset = moduleSize * 0.25;
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(x + inset, y + inset, moduleSize - inset*2, moduleSize - inset*2);
+      }
+    }
+  }
+
+  // Scan lines
+  ctx.fillStyle = 'rgba(0,0,0,0.05)';
+  for (let y = 0; y < canvasH; y += 3) {
+    ctx.fillRect(0, y, canvasW, 1);
+  }
+}
+
+function renderChinese(ctx, matrix, size, canvasW, canvasH, fg, bg) {
+  const moduleSize = Math.floor(Math.min(canvasW, canvasH) / size);
+  const padding = Math.floor((canvasW - size * moduleSize) / 2);
+  const chinaRed = '#c8321e';
+  const goldAccent = '#b8860b';
+
+  ctx.fillStyle = '#fff8f0';
+  ctx.fillRect(0, 0, canvasW, canvasH);
+
+  // Decorative border
+  const borderW = 6;
+  ctx.strokeStyle = chinaRed;
+  ctx.lineWidth = borderW;
+  ctx.strokeRect(padding - borderW, padding - borderW,
+    size * moduleSize + borderW*2, size * moduleSize + borderW*2);
+  // Inner double border
+  ctx.lineWidth = 2;
+  ctx.strokeRect(padding - borderW - 4, padding - borderW - 4,
+    size * moduleSize + borderW*2 + 8, size * moduleSize + borderW*2 + 8);
+
+  // Corner seals
+  const sealSize = moduleSize * 2.5;
+  const corners = [
+    { x: padding - 10, y: padding - 10 },
+    { x: padding + size*moduleSize - sealSize + 10, y: padding - 10 },
+    { x: padding - 10, y: padding + size*moduleSize - sealSize + 10 },
+  ];
+  corners.forEach(({x, y}) => {
+    ctx.fillStyle = chinaRed;
+    ctx.fillRect(x, y, sealSize, sealSize);
+    ctx.fillStyle = '#fff';
+    ctx.font = `${sealSize*0.4}px serif`;
+    ctx.textAlign = 'center';
+    ctx.fillText('印', x + sealSize/2, y + sealSize*0.65);
+  });
+
+  // QR modules
+  for (let row = 0; row < size; row++) {
+    for (let col = 0; col < size; col++) {
+      if (matrix[row][col]) {
+        const x = padding + col * moduleSize;
+        const y = padding + row * moduleSize;
+        ctx.fillStyle = chinaRed;
+        ctx.fillRect(x + 1, y + 1, moduleSize - 2, moduleSize - 2);
+      }
+    }
+  }
+}
+
+function renderDotmatrix(ctx, matrix, size, canvasW, canvasH, fg, bg) {
+  const moduleSize = Math.floor(Math.min(canvasW, canvasH) / size);
+  const padding = Math.floor((canvasW - size * moduleSize) / 2);
+
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, canvasW, canvasH);
+
+  for (let row = 0; row < size; row++) {
+    for (let col = 0; col < size; col++) {
+      if (matrix[row][col]) {
+        const cx = padding + col * moduleSize + moduleSize/2;
+        const cy = padding + row * moduleSize + moduleSize/2;
+        // Vary dot size based on neighbor density
+        let neighbors = 0;
+        for (let dr = -1; dr <= 1; dr++) {
+          for (let dc = -1; dc <= 1; dc++) {
+            const nr = row + dr, nc = col + dc;
+            if (nr >= 0 && nr < size && nc >= 0 && nc < size && matrix[nr][nc]) neighbors++;
+          }
+        }
+        const density = neighbors / 9;
+        const r = moduleSize * (0.15 + density * 0.32);
+
+        if (isFinderPattern(size, row, col)) {
+          ctx.fillStyle = fg;
+          ctx.fillRect(cx - moduleSize/2 + 1, cy - moduleSize/2 + 1, moduleSize - 2, moduleSize - 2);
+        } else {
+          ctx.fillStyle = fg;
+          ctx.beginPath();
+          ctx.arc(cx, cy, r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+  }
+}
+
+function renderRipple(ctx, matrix, size, canvasW, canvasH, fg, bg) {
+  const moduleSize = Math.floor(Math.min(canvasW, canvasH) / size);
+  const padding = Math.floor((canvasW - size * moduleSize) / 2);
+  const centerX = canvasW / 2;
+  const centerY = canvasH / 2;
+
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, canvasW, canvasH);
+
+  // Calculate ripple centers (three finder patterns)
+  const finders = [
+    { cx: padding + 3.5*moduleSize, cy: padding + 3.5*moduleSize },
+    { cx: padding + (size-3.5)*moduleSize, cy: padding + 3.5*moduleSize },
+    { cx: padding + 3.5*moduleSize, cy: padding + (size-3.5)*moduleSize },
+  ];
+
+  // Generate ripple pattern
+  const rippleData = new Set();
+  for (let row = 0; row < size; row++) {
+    for (let col = 0; col < size; col++) {
+      if (!matrix[row][col]) continue;
+      const mx = padding + col * moduleSize + moduleSize/2;
+      const my = padding + row * moduleSize + moduleSize/2;
+
+      // Check if near any ripple circle
+      let onRipple = false;
+      for (const f of finders) {
+        const dist = Math.sqrt((mx - f.cx)**2 + (my - f.cy)**2);
+        const rippleRadius = Math.round(dist / (moduleSize * 2.5)) * (moduleSize * 2.5);
+        if (Math.abs(dist - rippleRadius) < moduleSize * 1.2) {
+          onRipple = true;
+          break;
+        }
+      }
+      if (onRipple || isFinderPattern(size, row, col)) {
+        rippleData.add(`${row},${col}`);
+      }
+    }
+  }
+
+  // Render
+  for (let row = 0; row < size; row++) {
+    for (let col = 0; col < size; col++) {
+      const x = padding + col * moduleSize;
+      const y = padding + row * moduleSize;
+      if (rippleData.has(`${row},${col}`)) {
+        ctx.fillStyle = fg;
+        ctx.beginPath();
+        ctx.arc(x + moduleSize/2, y + moduleSize/2, moduleSize*0.4, 0, Math.PI*2);
+        ctx.fill();
+      }
+    }
+  }
+}
+
+const styleRenderers = {
+  minimal: renderMinimal,
+  gradient: renderGradient,
+  pixel: renderPixel,
+  watercolor: renderWatercolor,
+  cyberpunk: renderCyberpunk,
+  chinese: renderChinese,
+  dotmatrix: renderDotmatrix,
+  ripple: renderRipple,
+};
+
+/* ========== Utility ========== */
+function hexToRgb(hex) {
+  const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+  return result ? {
+    r: parseInt(result[1], 16),
+    g: parseInt(result[2], 16),
+    b: parseInt(result[3], 16)
+  } : { r: 0, g: 0, b: 0 };
+}
+
+function rgbToHex(r, g, b) {
+  return '#' + [r, g, b].map(x => Math.max(0, Math.min(255, x)).toString(16).padStart(2, '0')).join('');
+}
+
+function showToast(msg) {
+  const toast = document.getElementById('toast');
+  toast.textContent = msg;
+  toast.classList.add('show');
+  clearTimeout(toast._timeout);
+  toast._timeout = setTimeout(() => toast.classList.remove('show'), 2200);
+}
+
+/* ========== QR Render Pipeline ========== */
+function generate() {
+  const text = document.getElementById('qrContent').value.trim() || 'https://example.com';
+  const ecLevel = document.getElementById('ecLevel').value;
+  const fg = document.getElementById('fgColor').value;
+  const bg = document.getElementById('bgColor').value;
+  const canvas = document.getElementById('qrCanvas');
+  const styleId = state.currentStyle;
+
+  // Check Pro styles
+  const styleDef = styles.find(s => s.id === styleId);
+  const isProStyle = styleDef && styleDef.pro;
+
+  const matrix = getQRMatrix(text, ecLevel);
+  if (!matrix) {
+    showToast('❌ 二维码生成失败，请检查输入');
+    return;
+  }
+
+  const size = matrix.length;
+  const canvasW = 400, canvasH = 400;
+  canvas.width = canvasW;
+  canvas.height = canvasH;
+  const ctx = canvas.getContext('2d');
+
+  // Render with selected style
+  const renderer = styleRenderers[styleId];
+  if (renderer) {
+    renderer(ctx, matrix, size, canvasW, canvasH, fg, bg);
+  }
+
+  // Apply logo overlay if enabled
+  if (document.getElementById('showLogo').checked && state.logoImg) {
+    drawLogo(ctx, canvasW, canvasH);
+  }
+
+  // Watermark
+  const watermark = document.getElementById('watermark');
+  if (document.getElementById('showWatermark').checked) {
+    watermark.style.display = 'block';
+    if (isProStyle && !state.isPro) {
+      // Add visual watermark on canvas for non-pro users using pro styles
+      ctx.fillStyle = 'rgba(0,0,0,0.06)';
+      ctx.font = 'bold 16px sans-serif';
+      ctx.textAlign = 'right';
+      ctx.fillText('码艺 AI', canvasW - 16, canvasH - 16);
+      ctx.fillText('试用模式', canvasW - 16, canvasH - 36);
+    }
+  } else {
+    watermark.style.display = 'none';
+  }
+
+  // Update scan status
+  updateScanStatus(size, ecLevel);
+
+  // Update fg/bg hex inputs
+  document.getElementById('fgColorHex').value = fg;
+  document.getElementById('bgColorHex').value = bg;
+
+  // Add animation
+  canvas.style.transform = 'scale(0.96)';
+  requestAnimationFrame(() => {
+    canvas.style.transform = 'scale(1)';
+  });
+
+  // Save to history (debounced)
+  scheduleHistorySave();
+}
+
+function drawLogo(ctx, canvasW, canvasH) {
+  if (!state.logoImg) return;
+  const logoSize = canvasW * 0.22;
+  const x = (canvasW - logoSize) / 2;
+  const y = (canvasH - logoSize) / 2;
+
+  // White background for logo area
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.roundRect(x - 4, y - 4, logoSize + 8, logoSize + 8, 8);
+  ctx.fill();
+
+  // Draw logo
+  ctx.drawImage(state.logoImg, x, y, logoSize, logoSize);
+}
+
+function updateScanStatus(size, ecLevel) {
+  const statusEl = document.getElementById('scanStatus');
+  const textLength = document.getElementById('qrContent').value.trim().length;
+  const ecMap = { L: '7%', M: '15%', Q: '25%', H: '30%' };
+
+  let cls, msg;
+  if (size > 40) {
+    cls = 'warn';
+    msg = `⚠️ 高密度(${size}x${size}) · 建议缩短内容或提高纠错率`;
+  } else if (size > 25) {
+    cls = 'ok';
+    msg = `✅ 可扫描 · ${size}x${size}模块 · 纠错: ${ecMap[ecLevel]}`;
+  } else {
+    cls = 'ok';
+    msg = `✅ 优秀可扫描性 · ${size}x${size}模块 · 纠错: ${ecMap[ecLevel]}`;
+  }
+  if (textLength === 0) {
+    cls = 'error';
+    msg = '❗ 请输入二维码内容';
+  }
+
+  statusEl.className = `scan-status ${cls}`;
+  statusEl.textContent = msg;
+}
+
+/* ========== Input Handlers ========== */
+let inputTimer;
+function onInputChange() {
+  clearTimeout(inputTimer);
+  inputTimer = setTimeout(generate, 400);
+}
+
+function updateColorFromHex(type) {
+  const hexInput = document.getElementById(type === 'fg' ? 'fgColorHex' : 'bgColorHex');
+  const colorInput = document.getElementById(type === 'fg' ? 'fgColor' : 'bgColor');
+  if (/^#[0-9a-fA-F]{6}$/.test(hexInput.value)) {
+    colorInput.value = hexInput.value;
+    generate();
+  }
+}
+
+/* ========== Style Gallery ========== */
+function buildStyleGallery() {
+  const gallery = document.getElementById('styleGallery');
+  gallery.innerHTML = styles.map(s => `
+    <div class="style-card ${s.id === state.currentStyle ? 'active' : ''}"
+         onclick="selectStyle('${s.id}')" data-style="${s.id}">
+      ${s.pro && !state.isPro ? '<span class="pro-badge">PRO</span>' : ''}
+      <div class="style-icon">${s.icon}</div>
+      <div class="style-name">${s.name}</div>
+    </div>
+  `).join('');
+}
+
+function selectStyle(styleId) {
+  const styleDef = styles.find(s => s.id === styleId);
+  if (styleDef.pro && !state.isPro) {
+    showProModal();
+    return;
+  }
+  state.currentStyle = styleId;
+  document.querySelectorAll('.style-card').forEach(c => c.classList.remove('active'));
+  document.querySelector(`[data-style="${styleId}"]`)?.classList.add('active');
+  generate();
+}
+
+/* ========== Logo ========== */
+function toggleLogo() {
+  const show = document.getElementById('showLogo').checked;
+  document.getElementById('logoUploadRow').style.display = show ? 'block' : 'none';
+  if (show && !state.isPro) {
+    showProModal();
+    document.getElementById('showLogo').checked = false;
+    document.getElementById('logoUploadRow').style.display = 'none';
+    return;
+  }
+  generate();
+}
+
+function handleLogoUpload(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    const img = new Image();
+    img.onload = function() {
+      state.logoImg = img;
+      generate();
+      showToast('✅ LOGO已应用');
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+/* ========== Export ========== */
+function getCanvasWithWatermark() {
+  const canvas = document.getElementById('qrCanvas');
+  const exportCanvas = document.createElement('canvas');
+  exportCanvas.width = canvas.width;
+  exportCanvas.height = canvas.height;
+  const ctx = exportCanvas.getContext('2d');
+  ctx.drawImage(canvas, 0, 0);
+
+  if (document.getElementById('showWatermark').checked) {
+    ctx.fillStyle = 'rgba(0,0,0,0.08)';
+    ctx.font = '14px sans-serif';
+    ctx.textAlign = 'right';
+    ctx.fillText('码艺 AI · qr-art.app', exportCanvas.width - 12, exportCanvas.height - 12);
+  }
+  return exportCanvas;
+}
+
+function downloadPNG() {
+  const exportCanvas = getCanvasWithWatermark();
+  exportCanvas.toBlob(blob => {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `qr-art-${state.currentStyle}-${Date.now()}.png`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast('📥 PNG已下载');
+  }, 'image/png', 1.0);
+}
+
+function downloadSVG() {
+  if (!state.isPro) {
+    showProModal();
+    return;
+  }
+  const canvas = document.getElementById('qrCanvas');
+  const w = canvas.width, h = canvas.height;
+  const dataUrl = canvas.toDataURL('image/png');
+  const svgContent = `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
+  <image width="${w}" height="${h}" xlink:href="${dataUrl}"/>
+</svg>`;
+  const blob = new Blob([svgContent], { type: 'image/svg+xml' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `qr-art-${state.currentStyle}-${Date.now()}.svg`;
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast('📐 SVG已下载 (Pro)');
+}
+
+async function copyToClipboard() {
+  try {
+    const exportCanvas = getCanvasWithWatermark();
+    const blob = await new Promise(resolve => exportCanvas.toBlob(resolve, 'image/png'));
+    await navigator.clipboard.write([
+      new ClipboardItem({ 'image/png': blob })
+    ]);
+    showToast('📋 已复制到剪贴板');
+  } catch(e) {
+    showToast('❌ 复制失败，请尝试下载PNG');
+  }
+}
+
+async function shareQR() {
+  const exportCanvas = getCanvasWithWatermark();
+  const blob = await new Promise(resolve => exportCanvas.toBlob(resolve, 'image/png'));
+  const file = new File([blob], 'qr-art.png', { type: 'image/png' });
+
+  if (navigator.share && navigator.canShare({ files: [file] })) {
+    try {
+      await navigator.share({
+        title: '码艺 AI 二维码',
+        text: '用码艺生成的艺术二维码',
+        files: [file],
+      });
+      showToast('🔗 已分享');
+    } catch(e) {
+      if (e.name !== 'AbortError') downloadPNG();
+    }
+  } else {
+    downloadPNG();
+    showToast('📥 已下载（分享功能需系统支持）');
+  }
+}
+
+/* ========== History ========== */
+function getHistory() {
+  try {
+    return JSON.parse(localStorage.getItem('qr-art-history') || '[]');
+  } catch { return []; }
+}
+
+function saveToHistory() {
+  const canvas = document.getElementById('qrCanvas');
+  const dataUrl = canvas.toDataURL('image/png', 0.3);
+  const history = getHistory();
+  const entry = {
+    id: Date.now(),
+    dataUrl,
+    style: state.currentStyle,
+    content: document.getElementById('qrContent').value.trim().substring(0, 50),
+    timestamp: new Date().toISOString(),
+  };
+  history.unshift(entry);
+  if (history.length > 20) history.pop();
+  localStorage.setItem('qr-art-history', JSON.stringify(history));
+  renderHistory();
+}
+
+let historySaveTimer;
+function scheduleHistorySave() {
+  clearTimeout(historySaveTimer);
+  historySaveTimer = setTimeout(saveToHistory, 1500);
+}
+
+function renderHistory() {
+  const list = document.getElementById('historyList');
+  const history = getHistory();
+  if (history.length === 0) {
+    list.innerHTML = '<div class="history-empty">暂无历史记录</div>';
+    return;
+  }
+  list.innerHTML = history.map(h => `
+    <div class="history-item" onclick="loadHistory(${h.id})" title="${h.content || 'QR码'} · ${h.style}">
+      <img src="${h.dataUrl}" alt="历史二维码" loading="lazy">
+    </div>
+  `).join('');
+}
+
+function loadHistory(id) {
+  const history = getHistory();
+  const entry = history.find(h => h.id === id);
+  if (!entry) return;
+  state.currentStyle = entry.style;
+  document.querySelectorAll('.style-card').forEach(c => c.classList.remove('active'));
+  const styleCard = document.querySelector(`[data-style="${entry.style}"]`);
+  if (styleCard) styleCard.classList.add('active');
+  document.getElementById('qrContent').value = entry.content;
+  generate();
+  showToast('📜 已加载历史记录');
+}
+
+function clearHistory() {
+  if (confirm('确定要清空所有历史记录吗？')) {
+    localStorage.removeItem('qr-art-history');
+    renderHistory();
+    showToast('🗑️ 历史已清空');
+  }
+}
+
+/* ========== Theme ========== */
+function toggleTheme() {
+  const body = document.body;
+  const current = body.getAttribute('data-theme');
+  const next = current === 'dark' ? 'light' : 'dark';
+  body.setAttribute('data-theme', next);
+  document.getElementById('themeIcon').textContent = next === 'dark' ? '☀️' : '🌙';
+  localStorage.setItem('qr-art-theme', next);
+  generate();
+}
+
+function initTheme() {
+  const saved = localStorage.getItem('qr-art-theme');
+  const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+  const theme = saved || (prefersDark ? 'dark' : 'light');
+  document.body.setAttribute('data-theme', theme);
+  document.getElementById('themeIcon').textContent = theme === 'dark' ? '☀️' : '🌙';
+}
+
+/* ========== Pro Modal ========== */
+function showProModal() {
+  document.getElementById('proModal').classList.add('active');
+}
+
+function hideProModal() {
+  document.getElementById('proModal').classList.remove('active');
+}
+
+document.getElementById('proModal').addEventListener('click', function(e) {
+  if (e.target === this) hideProModal();
+});
+
+/* ========== Keyboard Shortcuts ========== */
+document.addEventListener('keydown', function(e) {
+  if (e.ctrlKey || e.metaKey) {
+    if (e.key === 'Enter') { e.preventDefault(); generate(); }
+    if (e.key === 'e' || e.key === 'E') { e.preventDefault(); downloadPNG(); }
+    if (e.key === 's' || e.key === 'S') { e.preventDefault(); downloadSVG(); }
+  }
+  if (e.key === 'Escape') hideProModal();
+});
+
+/* ========== Init ========== */
+function init() {
+  initTheme();
+  buildStyleGallery();
+  renderHistory();
+  generate();
+
+  // Sync color picker and hex input
+  document.getElementById('fgColor').addEventListener('input', function() {
+    document.getElementById('fgColorHex').value = this.value;
+  });
+  document.getElementById('bgColor').addEventListener('input', function() {
+    document.getElementById('bgColorHex').value = this.value;
+  });
+}
+
+// Run when DOM ready
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', init);
+} else {
+  init();
+}
+</script>
+
+</body>
+</html>
